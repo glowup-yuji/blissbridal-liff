@@ -175,14 +175,25 @@ function render(){
   }
 }
 
+function relogin(){   // 1回だけログインし直す（ループ防止）
+  try{ if(sessionStorage.getItem('bb_relogin')) return false; sessionStorage.setItem('bb_relogin','1'); }catch(e){ return false; }
+  try{ if(liff.isLoggedIn()) liff.logout(); }catch(e){}
+  liff.login({redirectUri:location.href}); return true;
+}
 function start(){
   if(LIFF_ID==='YOUR_LIFF_ID'||API_URL==='YOUR_GAS_WEBAPP_URL'){ S.err='準備中です。公式LINEのトークでご連絡ください。'; S.stage='fatal'; render(); return; }
   render();
   liff.init({liffId:LIFF_ID}).then(function(){
     if(!liff.isLoggedIn()){ liff.login({redirectUri:location.href}); return; }
+    var dec=null; try{ dec=liff.getDecodedIDToken(); }catch(e){}
+    if(dec && dec.exp && dec.exp*1000 < Date.now()+60000){ relogin(); return; }   // 古い（期限切れの）ログイン情報が残っていたら、ログインし直す
     var idt=liff.getIDToken();
     if(!idt){ throw new Error('LINEから正しく開けませんでした。公式LINEのメニューから、もう一度開いてください。'); }
-    return call('init',{id_token:idt}).then(function(d){
+    return call('init',{id_token:idt}).catch(function(e){
+      if(!/LINEの確認/.test((e&&e.message)||'') || !relogin()) throw e;
+      return new Promise(function(){});
+    }).then(function(d){
+      try{ sessionStorage.removeItem('bb_relogin'); }catch(e){}
       S.info=d; S.ticket=d.ticket;
       var claim=new URLSearchParams(location.search).get('claim');
       if(claim){ return call('claimOwner',{ticket:S.ticket,code:claim}).then(function(){ S.stage='claimed'; render(); }); }
