@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BlissBridal ご予約</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{--pink:#e58aae;--pink-l:#fbecec;--bg:#fff8f6;--gold:#c9a55a;--gold-d:#a8853c;--ink:#4a3220;--muted:#8a7464;--line:#efd9cf;--err:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 30% 0%,#fff8f6 0%,#fbecec 60%,#f6e1e0 100%) fixed;color:var(--ink);
+    font-family:-apple-system,"Hiragino Mincho ProN","Noto Serif JP","Hiragino Sans",serif;font-size:15px;line-height:1.7;padding:0 0 40px}
+  header{text-align:center;padding:22px 16px 10px}
+  header .logo{font-family:"Snell Roundhand","Great Vibes",cursive,serif;font-size:34px;color:var(--gold-d);line-height:1}
+  header .sub{font-size:12px;letter-spacing:.2em;color:var(--muted);margin-top:6px}
+  .rule{height:1px;width:120px;margin:10px auto 0;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  main{max-width:520px;margin:0 auto;padding:0 16px}
+  h1{font-size:18px;text-align:center;margin:12px 0 14px;letter-spacing:.08em}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px;box-shadow:0 2px 10px rgba(229,138,174,.08)}
+  .card.sel{cursor:pointer;transition:border-color .15s}
+  .card.sel:active,.card.sel.on{border-color:var(--pink)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .price{color:var(--gold-d);font-weight:bold;white-space:nowrap}
+  .muted{color:var(--muted);font-size:13px}
+  .err{color:var(--err);border-color:#f2c4c0}
+  .steps{display:flex;gap:6px;justify-content:center;margin:0 0 14px;flex-wrap:wrap}
+  .steps span{font-size:11px;padding:3px 9px;border-radius:99px;background:#fff;border:1px solid var(--line);color:var(--muted)}
+  .steps span.on{background:var(--pink);border-color:var(--pink);color:#fff}
+  .steps span.done{border-color:var(--gold);color:var(--gold-d)}
+  button{font:inherit;cursor:pointer}
+  .pri{display:block;width:100%;padding:13px;border:0;border-radius:99px;color:#fff;font-weight:bold;letter-spacing:.08em;
+    background:linear-gradient(135deg,var(--pink),#d9739c);box-shadow:0 3px 10px rgba(229,138,174,.35)}
+  .pri:disabled{opacity:.5}
+  .ghost{background:none;border:0;color:var(--muted);padding:6px 0}
+  .days{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
+  .days button{flex:0 0 auto;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .days button.on{background:var(--gold);border-color:var(--gold);color:#fff}
+  .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .times button{padding:10px 0;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .times button.on{background:var(--pink);border-color:var(--pink);color:#fff}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  textarea{min-height:90px}
+  .req{color:var(--pink);font-size:11px;margin-left:4px}
+  dl{margin:0}dt{font-size:12px;color:var(--muted)}dd{margin:0 0 8px;font-weight:bold}
+  .skel{height:64px;border-radius:14px;background:linear-gradient(90deg,#fff 0%,#fbecec 50%,#fff 100%);background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:12px}
+  @keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  footer{text-align:center;font-size:12px;color:var(--muted);margin-top:24px}
+</style>
+</head>
+<body>
+<header><div class="logo">Bliss Bridal</div><div class="sub">結婚相談所 BlissBridal ご予約</div><div class="rule"></div></header>
+<main id="app"><div class="skel"></div><div class="skel"></div></main>
+<footer>BlissBridal｜婚活カウンセラー 山本裕司</footer>
+<script>
+/* ===== 設定（LIFFアプリを作ったあとに書き換える） ===== */
+var LIFF_ID = '2013202968-I6d7KJE7';   // 例：2013xxxxxx-AbCdEfGh（BlissBridal 用 LINE Loginチャネルの LIFF）
+var API_URL = 'https://script.google.com/macros/s/AKfycby_FeBkESpx4QT1a39PC_j9v-cUQML4zhxCJEew5mGVpzgZikywTLMl26DCYLgdjC6pbQ/exec';   // 例：https://script.google.com/macros/s/xxxx/exec（BlissBridal 予約APIのデプロイURL）
+var OA_URL = 'https://line.me/R/ti/p/@146gfeqv';   // 公式LINE（トークに戻るボタン）
+
+var NET_ERR = '通信がうまくいきませんでした。電波の良いところで、もう一度お試しください。';
+var S = { stage:'boot', err:'', ticket:'', info:null, menu:null, mode:'', slots:{}, loading:'', day:'', pick:null, f:{}, busy:false, result:null };
+try { fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:'{"action":"ping"}',redirect:'follow',credentials:'omit'}).catch(function(){}); } catch(e){}
+
+function call(action, params){
+  var body = {action: action}; for (var k in (params||{})) body[k] = params[k];
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow',credentials:'omit',cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error(NET_ERR); return r.text(); }, function(){ throw new Error(NET_ERR); })
+    .then(function(t){ var o; try{ o=JSON.parse(t); }catch(e){ throw new Error(NET_ERR); } if(!o||!o.ok) throw new Error((o&&o.error)||NET_ERR); return o.data; });
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function $(id){ return document.getElementById(id); }
+function go(stage){ S.stage=stage; S.err=''; render(); window.scrollTo(0,0); }
+function key(){ return S.menu.id+'|'+S.mode; }
+function modeObj(){ var L=(S.menu&&S.menu.modes)||[]; for(var i=0;i<L.length;i++) if(L[i].id===S.mode) return L[i]; return null; }
+function steps(n){ var names=['メニュー','方法','日時','お客様情報','確認'],h='<div class="steps">'; names.forEach(function(t,i){ h+='<span class="'+(i+1===n?'on':(i+1<n?'done':''))+'">'+(i+1)+'. '+t+'</span>'; }); return h+'</div>'; }
+function back(to){ return '<p><button class="ghost" onclick="go(\''+to+'\')">← もどる</button></p>'; }
+function errBox(){ return S.err?'<div class="card err">'+esc(S.err)+'</div>':''; }
+
+function pickMenu(id){ S.info.menus.forEach(function(m){ if(m.id===id) S.menu=m; }); S.mode=''; S.day=''; S.pick=null; if(S.menu.modes.length===1){ S.mode=S.menu.modes[0].id; go('slots'); } else go('mode'); }
+function pickMode(id){ S.mode=id; S.day=''; S.pick=null; go('slots'); }
+function loadSlots(){
+  var k=key(); if(S.slots[k]||S.loading===k) return; S.loading=k;
+  call('slots',{ticket:S.ticket,menu:S.menu.id,mode:S.mode}).then(function(r){ S.slots[k]=(r&&r.slots)||[]; if(S.loading===k)S.loading=''; render(); },
+    function(e){ if(S.loading===k)S.loading=''; S.err=e.message; render(); });
+}
+function selDay(d){ S.day=d; S.pick=null; render(); }
+function selTime(ms){ (S.slots[key()]||[]).forEach(function(s){ if(String(s.ms)===String(ms)) S.pick=s; }); render(); }
+function collect(){ ['name','tel','gender','age','note'].forEach(function(k){ var el=$('f_'+k); if(el) S.f[k]=el.value; }); }
+function toConfirm(){
+  collect(); var f=S.f;
+  if(!String(f.name||'').trim()){ S.err='お名前を入れてください。'; render(); return; }
+  var digits=String(f.tel||'').replace(/[^0-9０-９]/g,'');
+  if(S.menu.telRequired && digits.length<10){ S.err='電話番号を正しく入れてください（例：090-1234-5678）。'; render(); return; }
+  if(!S.menu.telRequired && digits.length>0 && digits.length<10){ S.err='電話番号を正しく入れてください（例：090-1234-5678）。'; render(); return; }
+  go('confirm');
+}
+function submit(){
+  S.busy=true; S.err=''; render();
+  var f=S.f;
+  call('book',{ticket:S.ticket,menu:S.menu.id,mode:S.mode,ms:S.pick.ms,name:f.name,tel:f.tel||'',gender:f.gender||'',age:f.age||'',note:f.note||''}).then(function(r){
+    S.busy=false; S.result=r; go('done');
+  },function(e){
+    S.busy=false; S.err=e.message;
+    if(String(e.message).indexOf('埋まって')>=0){ delete S.slots[key()]; S.pick=null; S.stage='slots'; }
+    render();
+  });
+}
+function closeOrBack(){ try{ if(liff.isInClient()){ liff.closeWindow(); return; } }catch(e){} location.href=OA_URL; }
+
+function render(){
+  var h='';
+  if(S.stage==='boot'){ $('app').innerHTML='<div class="skel"></div><div class="skel"></div><p class="muted" style="text-align:center">読み込んでいます…</p>'; return; }
+  if(S.stage==='fatal'){ $('app').innerHTML='<div class="card err">'+esc(S.err)+'</div><button class="pri" onclick="location.reload()">もう一度読み込む</button>'; return; }
+  if(S.stage==='claimed'){ $('app').innerHTML='<div class="card"><b>通知先の登録ができました</b><p class="muted">これから、予約が入るとこのLINEにお知らせが届きます。</p></div><button class="pri" onclick="closeOrBack()">閉じる</button>'; return; }
+
+  if(S.stage==='menu'){
+    h+='<h1>ご予約</h1>'+steps(1)+errBox();
+    var ex=S.info.existing||[];
+    if(ex.length){ h+='<div class="card"><b>受付中のご予約</b>'; ex.forEach(function(x){ h+='<div style="margin-top:6px">'+esc(x.menu)+'（'+esc(x.how)+'）<br><b>'+esc(x.when)+'</b> <span class="muted">'+(x.state==='仮予約'?'【仮予約・確認中】':'【確定】')+'</span></div>'; }); h+='<p class="muted" style="margin:8px 0 0">変更・キャンセルは、公式LINEのトークでお気軽にご連絡ください。</p></div>'; }
+    S.info.menus.forEach(function(m){
+      h+='<div class="card sel" onclick="pickMenu(\''+m.id+'\')"><div class="row"><b>'+esc(m.name)+'</b><span class="price">'+esc(m.price||'')+'</span></div>'+
+         '<div class="muted">'+m.minutes+'分｜'+m.modes.map(function(x){return esc(x.label);}).join('／')+'</div><div style="margin-top:6px">'+esc(m.desc)+'</div></div>';
+    });
+    $('app').innerHTML=h; return;
+  }
+  if(S.stage==='mode'){
+    h+='<h1>'+esc(S.menu.name)+'</h1>'+steps(2)+errBox()+'<p class="muted" style="text-align:center">ご希望の方法を選んでください</p>';
+    S.menu.modes.forEach(function(x){ h+='<div class="card sel" onclick="pickMode(\''+x.id+'\')"><b>'+esc(x.label)+'</b>'+(x.place?'<div>'+esc(x.place)+'</div>':'')+'<div class="muted">'+esc(x.note)+'</div></div>'; });
+    $('app').innerHTML=h+back('menu'); return;
+  }
+  if(S.stage==='slots'){
+    var mo=modeObj();
+    h+='<h1>'+esc(S.menu.name)+'（'+esc(mo?mo.label:'')+'）</h1>'+steps(3)+errBox();
+    var L=S.slots[key()];
+    if(!L){ loadSlots(); $('app').innerHTML=h+'<div class="skel"></div><div class="skel"></div><p class="muted" style="text-align:center">空いている日時を確認しています…</p>'+back(S.menu.modes.length>1?'mode':'menu'); return; }
+    if(!L.length){ $('app').innerHTML=h+'<div class="card">いまご予約いただける枠がありません。お手数ですが、公式LINEのトークでご希望の日時をお知らせください。</div>'+back(S.menu.modes.length>1?'mode':'menu'); return; }
+    var days=[],seen={}; L.forEach(function(s){ if(!seen[s.day]){ seen[s.day]=1; days.push(s); } });
+    if(!S.day) S.day=days[0].day;
+    h+='<div class="days">'; days.forEach(function(d){ h+='<button class="'+(d.day===S.day?'on':'')+'" onclick="selDay(\''+d.day+'\')">'+esc(d.label)+'</button>'; }); h+='</div>';
+    h+='<div class="card"><div class="times">'; L.filter(function(s){return s.day===S.day;}).forEach(function(s){ h+='<button class="'+(S.pick&&S.pick.ms===s.ms?'on':'')+'" onclick="selTime('+s.ms+')">'+esc(s.time)+'</button>'; }); h+='</div></div>';
+    h+='<button class="pri" '+(S.pick?'':'disabled')+' onclick="go(\'form\')">'+(S.pick?esc(S.pick.label+' '+S.pick.time)+' で進む':'時間を選んでください')+'</button>';
+    $('app').innerHTML=h+back(S.menu.modes.length>1?'mode':'menu'); return;
+  }
+  if(S.stage==='form'){
+    var f=S.f;
+    if(f.name==null) f.name=S.info.name||'';
+    h+='<h1>お客様情報</h1>'+steps(4)+errBox()+'<div class="card">';
+    h+='<label>お名前<span class="req">必須</span></label><input id="f_name" autocomplete="name" value="'+esc(f.name)+'" placeholder="例：山田 花子">';
+    h+='<label>電話番号'+(S.menu.telRequired?'<span class="req">必須</span>':'（任意）')+'</label><input id="f_tel" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(f.tel||'')+'" placeholder="090-1234-5678">';
+    h+='<label>性別（任意）</label><select id="f_gender"><option value="">選択しない</option><option'+(f.gender==='男性'?' selected':'')+'>男性</option><option'+(f.gender==='女性'?' selected':'')+'>女性</option></select>';
+    h+='<label>年齢（任意）</label><input id="f_age" type="number" inputmode="numeric" min="18" max="99" value="'+esc(f.age||'')+'" placeholder="例：34">';
+    h+='<label>ご相談内容・ご質問（任意）</label><textarea id="f_note" maxlength="500" placeholder="気になっていること、聞いてみたいことなど">'+esc(f.note||'')+'</textarea>';
+    h+='</div><button class="pri" onclick="toConfirm()">確認へ進む</button>';
+    $('app').innerHTML=h+back('slots'); return;
+  }
+  if(S.stage==='confirm'){
+    var mo2=modeObj(), f2=S.f;
+    h+='<h1>仮予約内容の確認</h1>'+steps(5)+errBox()+'<div class="card"><dl>';
+    h+='<dt>メニュー</dt><dd>'+esc(S.menu.name)+'（'+S.menu.minutes+'分）'+(S.menu.price?'・'+esc(S.menu.price):'')+'</dd>';
+    h+='<dt>方法</dt><dd>'+esc(mo2.label)+(mo2.place?'<br><span class="muted">'+esc(mo2.place)+'</span>':'')+'</dd>';
+    h+='<dt>日時</dt><dd>'+esc(S.pick.label+' '+S.pick.time)+'〜</dd>';
+    h+='<dt>お名前</dt><dd>'+esc(f2.name)+' 様</dd>'+(f2.tel?'<dt>電話番号</dt><dd>'+esc(f2.tel)+'</dd>':'')+(f2.note?'<dt>ご相談内容</dt><dd style="font-weight:normal;white-space:pre-wrap">'+esc(f2.note)+'</dd>':'');
+    h+='</dl><p class="muted" style="margin:4px 0 0">'+esc(mo2.note)+'</p><p class="muted" style="margin:8px 0 0">※この時点では「仮予約」です。山本が内容を確認し、確定のご連絡を公式LINEでお送りします。</p></div>';
+    h+='<button class="pri" '+(S.busy?'disabled':'')+' onclick="submit()">'+(S.busy?'送信しています…':'この内容で仮予約する')+'</button>';
+    $('app').innerHTML=h+back('form'); return;
+  }
+  if(S.stage==='done'){
+    var r=S.result;
+    h+='<h1>仮予約を受け付けました</h1><div class="card"><p style="margin:0 0 8px"><b>まだ予約は確定していません。</b><br>山本が内容を確認し、<b>確定のご連絡を公式LINEのトークでお送りします。</b>いましばらくお待ちください。</p>';
+    h+='<dl><dt>メニュー</dt><dd>'+esc(r.menu)+'（'+r.len+'分）</dd><dt>方法</dt><dd>'+esc(r.how)+(r.place?'<br><span class="muted">'+esc(r.place)+'</span>':'')+'</dd><dt>仮予約の日時</dt><dd>'+esc(r.when)+'</dd></dl>';
+    h+='<p class="muted">この内容は公式LINEのトークにも自動でお送りしています。日程のご都合が合わない場合や、変更・キャンセルは、トークでお気軽にご連絡ください。<br>BlissBridal 山本</p></div>';
+    h+='<button class="pri" onclick="closeOrBack()">公式LINEにもどる</button>';
+    $('app').innerHTML=h; return;
+  }
+}
+
+function start(){
+  if(LIFF_ID==='YOUR_LIFF_ID'||API_URL==='YOUR_GAS_WEBAPP_URL'){ S.err='準備中です。公式LINEのトークでご連絡ください。'; S.stage='fatal'; render(); return; }
+  render();
+  liff.init({liffId:LIFF_ID}).then(function(){
+    if(!liff.isLoggedIn()){ liff.login({redirectUri:location.href}); return; }
+    var idt=liff.getIDToken();
+    if(!idt){ throw new Error('LINEから正しく開けませんでした。公式LINEのメニューから、もう一度開いてください。'); }
+    return call('init',{id_token:idt}).then(function(d){
+      S.info=d; S.ticket=d.ticket;
+      var claim=new URLSearchParams(location.search).get('claim');
+      if(claim){ return call('claimOwner',{ticket:S.ticket,code:claim}).then(function(){ S.stage='claimed'; render(); }); }
+      var m=new URLSearchParams(location.search).get('menu');   // ?menu=consult / ?menu=member でメニューを飛ばせる
+      S.stage='menu'; if(m && d.menus.some(function(x){return x.id===m;})) pickMenu(m); else render();
+    });
+  }).catch(function(e){ S.err=(e&&e.message)||NET_ERR; S.stage='fatal'; render(); });
+}
+start();
+</script>
+</body>
+</html>
