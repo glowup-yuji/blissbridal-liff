@@ -45,9 +45,8 @@
   dl{margin:0}dt{font-size:12px;color:var(--muted)}dd{margin:0 0 8px;font-weight:bold}
   .skel{height:64px;border-radius:14px;background:linear-gradient(90deg,#fff 0%,#fbecec 50%,#fff 100%);background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:12px}
   @keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
-  .tabs{display:flex;gap:8px;margin:0 0 14px}
-  .tabs button{flex:1;padding:9px 6px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:13px;line-height:1.4}
-  .tabs button.on{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:bold}
+  .card.hl{border-color:var(--pink);box-shadow:0 0 0 3px rgba(229,138,174,.35);transition:box-shadow .3s}
+  .bk{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
   .acts{display:flex;gap:8px;margin-top:10px}
   .sec{flex:1;padding:10px 6px;border-radius:99px;border:1px solid var(--pink);background:#fff;color:var(--pink);font-weight:bold}
   .sec.warn{border-color:var(--muted);color:var(--muted)}
@@ -66,7 +65,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby_FeBkESpx4QT1a39PC_j9v-
 var OA_URL = 'https://line.me/R/ti/p/@146gfeqv';   // 公式LINE（トークに戻るボタン）
 
 var NET_ERR = '通信がうまくいきませんでした。電波の良いところで、もう一度お試しください。';
-var S = { sign:'', mine:null, chg:null, cx:null, cres:null, dl:24, stage:'boot', err:'', ticket:'', info:null, menu:null, mode:'', slots:{}, loading:'', day:'', pick:null, f:{}, busy:false, result:null };
+var S = { hl:false, sign:'', mine:null, chg:null, cx:null, cres:null, dl:24, stage:'boot', err:'', ticket:'', info:null, menu:null, mode:'', slots:{}, loading:'', day:'', pick:null, f:{}, busy:false, result:null };
 try { fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:'{"action":"ping"}',redirect:'follow',credentials:'omit'}).catch(function(){}); } catch(e){}
 
 function call(action, params){
@@ -114,20 +113,22 @@ function submit(){
     render();
   });
 }
-function tabs(on){ return '<div class="tabs"><button class="'+(on==='new'?'on':'')+'" onclick="goNew()">新しくご予約</button><button class="'+(on==='mine'?'on':'')+'" onclick="openMine()">ご予約の確認・<br>変更・キャンセル</button></div>'; }
-function goNew(){ S.chg=null; go('menu'); }
-function BK(){ return S.chg?'<p><button class="ghost" onclick="openMine()">← 予約の一覧にもどる</button></p>':back(S.menu.modes.length>1?'mode':'menu'); }
-function openMine(){ S.stage='mine'; S.err=''; S.mine=null; S.chg=null; S.pick=null; render(); window.scrollTo(0,0); loadMine(); }
-function loadMine(){
-  call('myBookings',{ticket:S.ticket}).then(function(r){ S.mine=(r&&r.bookings)||[]; S.dl=(r&&r.deadlineHours)||24; if(r&&r.sign) S.sign=r.sign; if(S.stage==='mine') render(); },
-    function(e){ S.mine=[]; S.err=e.message; if(S.stage==='mine') render(); });
+function goNew(){ S.chg=null; S.err=''; go('menu'); refreshMine(); }
+function BK(){ return S.chg?'<p><button class="ghost" onclick="backToMine()">← ご予約にもどる</button></p>':back(S.menu.modes.length>1?'mode':'menu'); }
+/* 受付中のご予約（メニュー画面のカード）へ移動する。?view=mine や、各画面の「ご予約にもどる」から */
+function openMine(){ backToMine(true); }
+function backToMine(hl){ S.chg=null; S.pick=null; S.hl=!!hl; S.stage='menu'; S.err=''; render(); if(!hl) window.scrollTo(0,0); refreshMine(); }
+function refreshMine(){   // 受付中のご予約を最新にする（変更・キャンセルのあと）
+  call('myBookings',{ticket:S.ticket}).then(function(r){ if(S.info) S.info.existing=(r&&r.bookings)||[]; S.dl=(r&&r.deadlineHours)||S.dl; if(r&&r.sign) S.sign=r.sign; if(S.stage==='menu') render(); },
+    function(e){ if(S.stage==='menu'){ S.err=e.message; render(); } });
 }
-function findMine(id){ var L=S.mine||[]; for(var i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
+function mineList(){ return (S.info&&S.info.existing)||[]; }
+function findMine(id){ var L=mineList(); for(var i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
 function askCancel(id){ var b=findMine(id); if(!b) return; S.cx=b; S.err=''; go('cancelConfirm'); }
 function doCancel(){
   if(S.busy) return; S.busy=true; S.err=''; render();
-  call('cancel',{ticket:S.ticket,id:S.cx.id}).then(function(r){ S.busy=false; S.cres=r; S.slots={}; S.mine=null; go('cancelDone'); },
-    function(e){ S.busy=false; S.err=e.message; if(/見つかりません|すでに|切っている|過ぎている/.test(e.message)){ S.mine=null; S.stage='mine'; render(); loadMine(); } else render(); });
+  call('cancel',{ticket:S.ticket,id:S.cx.id}).then(function(r){ S.busy=false; S.cres=r; S.slots={}; go('cancelDone'); refreshMine(); },
+    function(e){ S.busy=false; S.err=e.message; if(/見つかりません|すでに|切っている|過ぎている/.test(e.message)){ backToMine(); } else render(); });
 }
 function startChange(id){
   var b=findMine(id); if(!b) return; var m=null; S.info.menus.forEach(function(x){ if(x.id===b.menuId) m=x; });
@@ -136,13 +137,32 @@ function startChange(id){
 }
 function submitChange(){
   if(S.busy) return; S.busy=true; S.err=''; render();
-  call('change',{ticket:S.ticket,id:S.chg.id,ms:S.pick.ms}).then(function(r){ S.busy=false; S.result=r; S.slots={}; S.chg=null; S.mine=null; go('done'); },
+  call('change',{ticket:S.ticket,id:S.chg.id,ms:S.pick.ms}).then(function(r){ S.busy=false; S.result=r; S.slots={}; S.chg=null; go('done'); refreshMine(); },
     function(e){
       S.busy=false; S.err=e.message;
       if(/埋まって/.test(e.message)){ delete S.slots[key()]; S.pick=null; S.stage='slots'; render(); }
-      else if(/見つかりません|すでに|切っている|過ぎている/.test(e.message)){ S.chg=null; S.mine=null; S.stage='mine'; render(); loadMine(); }
+      else if(/見つかりません|すでに|切っている|過ぎている/.test(e.message)){ backToMine(); }
       else render();
     });
+}
+function mineCard(){   // 「受付中のご予約」カード：予約ごとに「日時を変更」「キャンセル」ボタン
+  var L=mineList(); if(!L.length) return '';
+  var h='<div class="card'+(S.hl?' hl':'')+'" id="minecard"><b>受付中のご予約</b>';
+  L.forEach(function(b,i){
+    h+='<div class="'+(i?'bk':'')+'" style="'+(i?'':'margin-top:6px')+'">'+esc(b.menu)+'（'+esc(b.how)+'）<br><b>'+esc(b.when)+'</b> <span class="muted">'+(b.state==='仮予約'?'【仮予約・確認中】':'【確定】')+'</span>';
+    if(b.canEdit){
+      h+='<div class="acts"><button class="sec" onclick="startChange(\''+esc(b.id)+'\')">日時を変更</button><button class="sec warn" onclick="askCancel(\''+esc(b.id)+'\')">キャンセル</button></div>';
+      h+='<p class="muted" style="margin:8px 0 0">開始の'+esc(S.dl)+'時間前まで変更・キャンセルできます。</p>';
+    } else {
+      h+='<div class="card err" style="margin:8px 0 0"><b>'+esc(b.lockMsg)+'</b>'+(b.lateLock&&b.guide&&String(b.lockMsg).indexOf(b.guide.replace(/。$/,''))<0?'<br><b>'+esc(b.guide)+'</b>':'')+'</div>';
+    }
+    h+='</div>';
+  });
+  return h+'</div>';
+}
+function highlightMine(){   // ?view=mine：受付中のご予約カードまでスクロールして目立たせる
+  if(!S.hl) return; S.hl=false;
+  setTimeout(function(){ var c=$('minecard'); if(c&&c.scrollIntoView){ c.scrollIntoView({behavior:'smooth',block:'center'}); } if(c&&c.classList){ setTimeout(function(){ c.classList.remove('hl'); },4000); } },50);
 }
 function closeOrBack(){ try{ if(liff.isInClient()){ liff.closeWindow(); return; } }catch(e){} location.href=OA_URL; }
 
@@ -152,28 +172,12 @@ function render(){
   if(S.stage==='fatal'){ $('app').innerHTML='<div class="card err">'+esc(S.err)+'</div><button class="pri" onclick="location.reload()">もう一度読み込む</button>'; return; }
   if(S.stage==='claimed'){ $('app').innerHTML='<div class="card"><b>通知先の登録ができました</b><p class="muted">これから、予約が入るとこのLINEにお知らせが届きます。</p></div><button class="pri" onclick="closeOrBack()">閉じる</button>'; return; }
 
-  if(S.stage==='mine'){
-    h+='<h1>ご予約の確認・変更・キャンセル</h1>'+tabs('mine')+errBox();
-    if(!S.mine){ $('app').innerHTML=h+'<div class="skel"></div><div class="skel"></div><p class="muted" style="text-align:center">ご予約を確認しています…</p>'; return; }
-    if(!S.mine.length) h+='<div class="card">現在、ご確認いただけるご予約はありません。<br><span class="muted">新しくご予約いただく場合は、上の「新しくご予約」をお選びください。</span></div>';
-    S.mine.forEach(function(b){
-      h+='<div class="card"><div class="row"><b>'+esc(b.menu)+'（'+esc(b.how)+'）</b><span class="muted">'+(b.state==='仮予約'?'【仮予約・確認中】':'【確定】')+'</span></div><div style="margin:6px 0"><b>'+esc(b.when)+'</b></div>';
-      if(b.canEdit){
-        h+='<div class="acts"><button class="sec" onclick="startChange(\''+esc(b.id)+'\')">日時を変更する</button><button class="sec warn" onclick="askCancel(\''+esc(b.id)+'\')">キャンセルする</button></div>';
-        h+='<p class="muted" style="margin:8px 0 0">'+((b.state==='仮予約'?'仮予約':'確定済みのご予約')+'は、開始の'+esc(S.dl)+'時間前まで変更・キャンセルできます。')+'</p>';
-      } else {
-        h+='<div class="card err" style="margin:8px 0"><b>'+esc(b.lockMsg)+'</b>'+(b.lateLock&&b.guide&&String(b.lockMsg).indexOf(b.guide.replace(/。$/,''))<0?'<br><b>'+esc(b.guide)+'</b>':'')+'</div><button class="sec" onclick="closeOrBack()">公式LINEのトークにもどる</button>';
-      }
-      h+='</div>';
-    });
-    $('app').innerHTML=h; return;
-  }
   if(S.stage==='cancelConfirm'){
     var c=S.cx;
     h+='<h1>キャンセルの確認</h1>'+errBox()+'<div class="card"><dl><dt>メニュー</dt><dd>'+esc(c.menu)+'（'+esc(c.how)+'）</dd><dt>日時</dt><dd>'+esc(c.when)+'</dd><dt>状態</dt><dd>'+(c.state==='仮予約'?'仮予約・確認中':'確定')+'</dd></dl>';
     h+='<p class="muted" style="margin:4px 0 0">キャンセルすると、この日時の枠は空き、元に戻せません。あらためてご希望のときは、新しくご予約ください。</p></div>';
     h+='<button class="pri" '+(S.busy?'disabled':'')+' onclick="doCancel()">'+(S.busy?'処理しています…':'このご予約をキャンセルする')+'</button>';
-    $('app').innerHTML=h+'<p><button class="ghost" onclick="openMine()">← キャンセルしない（もどる）</button></p>'; return;
+    $('app').innerHTML=h+'<p><button class="ghost" onclick="backToMine()">← キャンセルしない（もどる）</button></p>'; return;
   }
   if(S.stage==='cancelDone'){
     var cr=S.cres||{};
@@ -191,14 +195,13 @@ function render(){
     $('app').innerHTML=h+'<p><button class="ghost" onclick="go(\'slots\')">← 日時を選びなおす</button></p>'; return;
   }
   if(S.stage==='menu'){
-    h+='<h1>ご予約</h1>'+tabs('new')+steps(1)+errBox();
-    var ex=S.info.existing||[];
-    if(ex.length){ h+='<div class="card"><b>受付中のご予約</b>'; ex.forEach(function(x){ h+='<div style="margin-top:6px">'+esc(x.menu)+'（'+esc(x.how)+'）<br><b>'+esc(x.when)+'</b> <span class="muted">'+(x.state==='仮予約'?'【仮予約・確認中】':'【確定】')+'</span></div>'; }); h+='<p class="muted" style="margin:8px 0 0">変更・キャンセルは、上の「ご予約の確認・変更・キャンセル」からできます。</p></div>'; }
+    h+='<h1>ご予約</h1>'+steps(1)+errBox();
+    h+=mineCard();
     S.info.menus.forEach(function(m){
       h+='<div class="card sel" onclick="pickMenu(\''+m.id+'\')"><div class="row"><b>'+esc(m.name)+'</b><span class="price">'+esc(m.price||'')+'</span></div>'+
          '<div class="muted">'+m.minutes+'分｜'+m.modes.map(function(x){return esc(x.label);}).join('／')+'</div><div style="margin-top:6px">'+esc(m.desc)+'</div></div>';
     });
-    $('app').innerHTML=h; return;
+    $('app').innerHTML=h; highlightMine(); return;
   }
   if(S.stage==='mode'){
     h+='<h1>'+esc(S.menu.name)+'</h1>'+steps(2)+errBox()+'<p class="muted" style="text-align:center">ご希望の方法を選んでください</p>';
@@ -246,8 +249,8 @@ function render(){
     var r=S.result;
     h+='<h1>'+(r.changed?'日時の変更を受け付けました':'仮予約を受け付けました')+'</h1><div class="card"><p style="margin:0 0 8px"><b>まだ予約は確定していません。</b><br>'+nm()+'が内容を確認し、<b>確定のご連絡を公式LINEのトークでお送りします。</b>いましばらくお待ちください。</p>';
     h+='<dl><dt>メニュー</dt><dd>'+esc(r.menu)+'（'+r.len+'分）</dd><dt>方法</dt><dd>'+esc(r.how)+(r.place?'<br><span class="muted">'+esc(r.place)+'</span>':'')+'</dd><dt>'+(r.changed?'変更後の日時（仮予約）':'仮予約の日時')+'</dt><dd>'+esc(r.when)+'</dd>'+(r.changed?'<dt>変更前の日時</dt><dd class="old">'+esc(r.oldWhen)+'</dd>':'')+'</dl>';
-    h+='<p class="muted">この内容は公式LINEのトークにも自動でお送りしています。この予約の変更・キャンセルは、開始の'+esc(S.dl)+'時間前まで「ご予約の確認・変更・キャンセル」からできます。ご不明な点は、トークでお気軽にご連絡ください。<br>BlissBridal '+nm()+'</p></div>';
-    h+='<button class="pri" onclick="openMine()">ご予約の確認・変更・キャンセル</button><p style="text-align:center"><button class="ghost" onclick="closeOrBack()">公式LINEにもどる</button></p>';
+    h+='<p class="muted">この内容は公式LINEのトークにも自動でお送りしています。この予約の変更・キャンセルは、開始の'+esc(S.dl)+'時間前まで、ご予約画面の「受付中のご予約」からできます。ご不明な点は、トークでお気軽にご連絡ください。<br>BlissBridal '+nm()+'</p></div>';
+    h+='<button class="pri" onclick="backToMine(true)">ご予約画面にもどる</button><p style="text-align:center"><button class="ghost" onclick="closeOrBack()">公式LINEにもどる</button></p>';
     $('app').innerHTML=h; return;
   }
 }
@@ -274,9 +277,9 @@ function start(){
       S.info=d; S.ticket=d.ticket; S.sign=d.sign||''; S.dl=d.deadlineHours||24; if(d.counselor){ var ft=$('ft'); if(ft) ft.textContent=(d.brand||'BlissBridal')+'｜婚活カウンセラー '+d.counselor; }
       var claim=new URLSearchParams(location.search).get('claim');
       if(claim){ return call('claimOwner',{ticket:S.ticket,code:claim}).then(function(){ S.stage='claimed'; render(); }); }
-      if(new URLSearchParams(location.search).get('view')==='mine'){ openMine(); return; }   // ?view=mine で「ご予約の確認・変更・キャンセル」を直接開く
+      if(new URLSearchParams(location.search).get('view')==='mine'){ S.hl=true; }   // ?view=mine：ご予約画面を開き、「受付中のご予約」カードまで移動して目立たせる
       var m=new URLSearchParams(location.search).get('menu');   // ?menu=consult / ?menu=member でメニューを飛ばせる
-      S.stage='menu'; if(m && d.menus.some(function(x){return x.id===m;})) pickMenu(m); else render();
+      S.stage='menu'; if(!S.hl && m && d.menus.some(function(x){return x.id===m;})) pickMenu(m); else render();
     });
   }).catch(function(e){ S.err=(e&&e.message)||NET_ERR; S.stage='fatal'; render(); });
 }
