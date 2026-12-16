@@ -57,7 +57,7 @@
 <body>
 <header><div class="logo">Bliss Bridal</div><div class="sub">結婚相談所 BlissBridal ご予約</div><div class="rule"></div></header>
 <main id="app"><div class="skel"></div><div class="skel"></div></main>
-<footer id="ft">BlissBridal｜婚活カウンセラー</footer>
+<footer id="ft">BlissBridal｜婚活カウンセラー/パーソナルトレーナー</footer>
 <script>
 /* ===== 設定（LIFFアプリを作ったあとに書き換える） ===== */
 var LIFF_ID = '2013202968-I6d7KJE7';   // 例：2013xxxxxx-AbCdEfGh（BlissBridal 用 LINE Loginチャネルの LIFF）
@@ -274,7 +274,7 @@ function start(){
       return new Promise(function(){});
     }).then(function(d){
       try{ sessionStorage.removeItem('bb_relogin'); }catch(e){}
-      S.info=d; S.ticket=d.ticket; S.sign=d.sign||''; S.dl=d.deadlineHours||24; if(d.counselor){ var ft=$('ft'); if(ft) ft.textContent=(d.brand||'BlissBridal')+'｜婚活カウンセラー '+d.counselor; }
+      S.info=d; S.ticket=d.ticket; S.sign=d.sign||''; S.dl=d.deadlineHours||24; if(d.counselor){ var ft=$('ft'); if(ft) ft.textContent=(d.brand||'BlissBridal')+'｜婚活カウンセラー/パーソナルトレーナー '+d.counselor; }
       var claim=new URLSearchParams(location.search).get('claim');
       if(claim){ return call('claimOwner',{ticket:S.ticket,code:claim}).then(function(){ S.stage='claimed'; render(); }); }
       if(new URLSearchParams(location.search).get('view')==='mine'){ S.hl=true; }   // ?view=mine：ご予約画面を開き、「受付中のご予約」カードまで移動して目立たせる
